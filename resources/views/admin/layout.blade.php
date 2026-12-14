@@ -43,6 +43,10 @@
                    class="{{ request()->routeIs('admin.galleries.*') ? 'on' : '' }}">
                     <x-admin.icon name="img" /><span>Kelola Galeri</span>
                 </a>
+                <a href="{{ route('admin.orders.index') }}"
+                class="{{ request()->routeIs('admin.orders.*') ? 'on' : '' }}">
+                    <x-admin.icon name="check" /><span>Histori</span>
+                </a>
             </nav>
 
             <div class="side-foot">

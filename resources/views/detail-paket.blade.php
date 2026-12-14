@@ -90,6 +90,7 @@
         </section>
 
         <hr class="detail-rule detail-rule-bottom">
+        
 
         {{-- ESTIMASI HARGA + KONSULTASI --}}
         <section class="detail-estimate">
@@ -97,6 +98,11 @@
                 <h2>Estimasi Harga</h2>
                 <p class="detail-price">{{ $priceText }}</p>
             </div>
+
+            <a class="detail-wa" href="{{ route('bayar.create', $package->slug) }}">
+                <i class="fa-solid fa-wallet" aria-hidden="true"></i>
+                <span>Pesan &amp; Bayar</span>
+            </a>
 
             <a class="detail-wa"
                href="{{ $waUrl }}"

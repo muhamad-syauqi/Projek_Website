@@ -67,6 +67,13 @@ Route::prefix('wedding-calculator')
             ->name('pdf');
     });
 
+Route::controller(\App\Http\Controllers\PaymentController::class)->name('bayar.')->group(function () {
+    Route::get('/paket/{slug}/bayar', 'create')->name('create');
+    Route::post('/paket/{slug}/bayar', 'store')->middleware('throttle:5,1')->name('store');
+    Route::get('/pesanan/{order}', 'show')->name('show');
+    Route::post('/pesanan/{order}/bukti', 'upload')->middleware('throttle:5,1')->name('bukti');
+});
+
 // Login admin
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])
@@ -88,5 +95,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::resource('galleries', GalleryController::class)
             ->except(['show']);
+        Route::controller(\App\Http\Controllers\Admin\OrderController::class)->name('orders.')->group(function () {
+            Route::get('/histori', 'index')->name('index');
+            Route::get('/histori/{order}/bukti', 'proof')->name('proof');
+            Route::patch('/histori/{order}', 'update')->name('update');
+        });    
     });
 });
