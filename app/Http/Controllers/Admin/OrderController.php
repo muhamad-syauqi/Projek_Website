@@ -12,18 +12,31 @@ class OrderController extends Controller
 {
     public function index(Request $request)
     {
-        $status = $request->query('status');
-
-        $orders = Order::latest()
-            ->when(array_key_exists((string) $status, Order::STATUSES), fn ($q) => $q->where('status', $status))
-            ->paginate(15)
-            ->withQueryString();
+        $f = $this->filters($request);
 
         return view('admin.orders.index', [
-            'orders' => $orders,
-            'status' => $status,
+            'f' => $f,
+            'orders' => Order::filter($f)->latest()->paginate(15)->withQueryString(),
+            'jumlah' => Order::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'totalLunas' => Order::where('status', 'lunas')->sum('amount'),
         ]);
+    }
+
+    public function show(Order $order)
+    {
+        return view('admin.orders.show', compact('order'));
+    }
+
+    public function update(Request $request, Order $order)
+    {
+        $data = $request->validate([
+            'status' => ['required', Rule::in(array_keys(Order::STATUSES))],
+            'admin_note' => ['nullable', 'string', 'max:500'],
+        ]);
+        $data['paid_at'] = $data['status'] === 'lunas' ? ($order->paid_at ?? now()) : null;
+        $order->update($data);
+
+        return back()->with('success', 'Pesanan diperbarui.');
     }
 
     public function proof(Order $order)
@@ -33,11 +46,44 @@ class OrderController extends Controller
         return response()->file(Storage::disk('local')->path($order->proof));
     }
 
-    public function update(Request $request, Order $order)
+    public function destroy(Order $order)
     {
-        $data = $request->validate(['status' => ['required', Rule::in(array_keys(Order::STATUSES))]]);
-        $order->update($data);
+        if ($order->proof) {
+            Storage::disk('local')->delete($order->proof);
+        }
+        $order->delete();
 
-        return back()->with('success', 'Status pesanan diperbarui.');
+        return redirect()->route('admin.orders.index')->with('success', 'Pesanan dihapus.');
+    }
+
+    public function export(Request $request)
+    {
+        $orders = Order::filter($this->filters($request))->latest()->get();
+        // Cegah isian pelanggan dibaca sebagai rumus di Excel
+        $aman = fn ($v) => preg_match('/^[=+\-@]/', (string) $v) ? "'" . $v : $v;
+
+        return response()->streamDownload(function () use ($orders, $aman) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Kode', 'Tanggal', 'Nama', 'WhatsApp', 'Pesanan', 'Acara', 'Bank', 'Nominal', 'Status', 'Lunas pada']);
+            foreach ($orders as $o) {
+                fputcsv($out, array_map($aman, [
+                    $o->code, $o->created_at->format('d/m/Y H:i'), $o->customer_name, $o->phone,
+                    $o->package_name, $o->event_date->format('d/m/Y'), strtoupper($o->method),
+                    $o->amount, Order::STATUSES[$o->status], $o->paid_at?->format('d/m/Y H:i'),
+                ]));
+            }
+            fclose($out);
+        }, 'histori-pembayaran.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    private function filters(Request $request): array
+    {
+        return $request->validate([
+            'q' => ['nullable', 'string', 'max:50'],
+            'status' => ['nullable', 'string'],
+            'source' => ['nullable', 'string'],
+            'dari' => ['nullable', 'date'],
+            'sampai' => ['nullable', 'date'],
+        ]);
     }
 }

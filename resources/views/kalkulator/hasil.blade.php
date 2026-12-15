@@ -89,6 +89,9 @@
             </div>
 
             <div class="kw-rb">
+                <a class="kw-bt kw-bt-p" href="{{ route('bayar.kalkulator') }}">
+                    <i class="fa-solid fa-wallet"></i> Lanjut ke Pembayaran
+                </a>
                 <a class="kw-bt kw-bt-p" href="{{ route('kalkulator.pdf') }}">
                     <i class="fa-solid fa-file-arrow-down"></i> Unduh Estimasi (PDF)
                 </a>

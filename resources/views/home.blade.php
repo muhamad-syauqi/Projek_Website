@@ -183,9 +183,7 @@
                                 </div>
 
                                 <div class="hm-row">
-                                    <a class="hm-btn hm-btn-p"
-                                       href="https://wa.me/{{ $whatsapp }}?text={{ rawurlencode('Halo Fahira Wedding, saya ingin konsultasi mengenai ' . $package->name . '.') }}"
-                                       target="_blank" rel="noopener noreferrer">Pilih Paket</a>
+                                    <a class="hm-btn hm-btn-p" href="{{ route('bayar.create', $package->slug) }}">Pilih Paket</a>
                                     <a class="hm-btn hm-btn-o"
                                        href="{{ route('paket.detail', $package->slug) }}">Detail</a>
                                 </div>

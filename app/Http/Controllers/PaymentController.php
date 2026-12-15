@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Package;
+use App\Support\WeddingEstimator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -14,35 +15,32 @@ class PaymentController extends Controller
     public function create(string $slug)
     {
         return view('pembayaran.form', [
-            'package' => Package::where('slug', $slug)->where('is_active', true)->firstOrFail(),
-            'qrisReady' => is_file(public_path(config('pembayaran.qris'))),
+            'item' => $this->paket($slug),
+            'action' => route('bayar.store', $slug),
         ]);
     }
 
     public function store(Request $request, string $slug)
     {
-        $package = Package::where('slug', $slug)->where('is_active', true)->firstOrFail();
+        return $this->simpan($request, $this->paket($slug));
+    }
 
-        $methods = array_keys(config('pembayaran.bank'));
-        if (is_file(public_path(config('pembayaran.qris')))) {
-            $methods[] = 'qris';
+    public function createKalkulator(WeddingEstimator $estimator)
+    {
+        if (! $item = $this->kalkulator($estimator)) {
+            return redirect()->route('kalkulator.intro');
         }
 
-        $data = $request->validate([
-            'customer_name' => ['required', 'string', 'max:100'],
-            'phone' => ['required', 'regex:/^[0-9+ ]{9,20}$/'],
-            'event_date' => ['required', 'date', 'after:today'],
-            'method' => ['required', Rule::in($methods)],
-        ]);
+        return view('pembayaran.form', ['item' => $item, 'action' => route('bayar.kalkulator.store')]);
+    }
 
-        $order = Order::create($data + [
-            'code' => 'FW' . Str::upper(Str::random(16)),
-            'package_id' => $package->id,
-            'package_name' => $package->name,
-            'amount' => $package->price,
-        ]);
+    public function storeKalkulator(Request $request, WeddingEstimator $estimator)
+    {
+        if (! $item = $this->kalkulator($estimator)) {
+            return redirect()->route('kalkulator.intro');
+        }
 
-        return redirect()->route('bayar.show', $order);
+        return $this->simpan($request, $item);
     }
 
     public function show(Order $order)
@@ -53,7 +51,6 @@ class PaymentController extends Controller
     public function upload(Request $request, Order $order)
     {
         abort_if($order->status === 'lunas', 403);
-
         $request->validate(['proof' => ['required', 'image', 'max:4096']]);
 
         if ($order->proof) {
@@ -66,5 +63,44 @@ class PaymentController extends Controller
         ]);
 
         return back()->with('success', 'Bukti pembayaran terkirim. Admin akan memverifikasi.');
+    }
+
+    private function paket(string $slug): array
+    {
+        $p = Package::where('slug', $slug)->where('is_active', true)->firstOrFail();
+
+        return ['package_id' => $p->id, 'package_name' => $p->name, 'amount' => $p->price, 'source' => 'paket', 'detail' => null];
+    }
+
+    // Harga dihitung ulang di server, bukan dari browser.
+    private function kalkulator(WeddingEstimator $estimator): ?array
+    {
+        if (session('kalkulator.progress', 0) < 3) {
+            return null;
+        }
+
+        $e = $estimator->calculate(array_replace($estimator->defaults(), session('kalkulator.state', [])));
+
+        return [
+            'package_id' => null,
+            'package_name' => "Wedding Calculator - {$e['concept']} ({$e['guests']} tamu)",
+            'amount' => $e['total'],
+            'source' => 'kalkulator',
+            'detail' => $e,
+        ];
+    }
+
+    private function simpan(Request $request, array $item)
+    {
+        $data = $request->validate([
+            'customer_name' => ['required', 'string', 'max:100'],
+            'phone' => ['required', 'regex:/^[0-9+ ]{9,20}$/'],
+            'event_date' => ['required', 'date', 'after:today'],
+            'method' => ['required', Rule::in(array_keys(config('pembayaran.bank')))],
+        ]);
+
+        $order = Order::create($data + $item + ['code' => 'FW' . Str::upper(Str::random(16))]);
+
+        return redirect()->route('bayar.show', $order);
     }
 }

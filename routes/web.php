@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\HomeController;
@@ -72,6 +71,8 @@ Route::controller(\App\Http\Controllers\PaymentController::class)->name('bayar.'
     Route::post('/paket/{slug}/bayar', 'store')->middleware('throttle:5,1')->name('store');
     Route::get('/pesanan/{order}', 'show')->name('show');
     Route::post('/pesanan/{order}/bukti', 'upload')->middleware('throttle:5,1')->name('bukti');
+    Route::get('/wedding-calculator/bayar', 'createKalkulator')->name('kalkulator');
+    Route::post('/wedding-calculator/bayar', 'storeKalkulator')->middleware('throttle:5,1')->name('kalkulator.store');
 });
 
 // Login admin
@@ -95,10 +96,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::resource('galleries', GalleryController::class)
             ->except(['show']);
-        Route::controller(\App\Http\Controllers\Admin\OrderController::class)->name('orders.')->group(function () {
+       Route::controller(\App\Http\Controllers\Admin\OrderController::class)->name('orders.')->group(function () {
             Route::get('/histori', 'index')->name('index');
+            Route::get('/histori/export', 'export')->name('export');
+            Route::get('/histori/{order}', 'show')->name('show');
             Route::get('/histori/{order}/bukti', 'proof')->name('proof');
             Route::patch('/histori/{order}', 'update')->name('update');
+            Route::delete('/histori/{order}', 'destroy')->name('destroy');
         });    
     });
 });

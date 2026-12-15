@@ -128,12 +128,7 @@
                         {{-- TOMBOL --}}
                         <div class="paket-actions">
 
-                            <a class="paket-btn paket-btn-primary"
-                               href="https://wa.me/62895343552652?text={{ rawurlencode('Halo Fahira Wedding, saya ingin konsultasi mengenai ' . $package->name . '.') }}"
-                               target="_blank"
-                               rel="noopener noreferrer">
-                                Pilih Paket
-                            </a>
+                            <a class="paket-btn paket-btn-primary" href="{{ route('bayar.create', $package->slug) }}">Pilih Paket</a>
 
                             <a class="paket-btn paket-btn-outline"
                                href="{{ route('paket.detail', ['slug' => $package->slug]) }}">
